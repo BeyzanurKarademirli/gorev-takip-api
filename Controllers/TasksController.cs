@@ -10,11 +10,17 @@ namespace GorevTakipApi.Controllers;
 [Route("api/[controller]")]
 public class TasksController(AppDbContext db) : ControllerBase
 {
-    // Listele: GET api/tasks
+    // Listele: GET api/tasks  ya da  GET api/tasks?isDone=false
     [HttpGet]
-    public async Task<ActionResult<List<TaskItem>>> GetAll()
+    public async Task<ActionResult<List<TaskItem>>> GetAll(bool? isDone)
     {
-        var items = await db.Tasks.OrderBy(t => t.Id).ToListAsync();
+        var query = db.Tasks.AsQueryable();
+        if (isDone is not null)
+        {
+            query = query.Where(t => t.IsDone == isDone);
+        }
+
+        var items = await query.OrderBy(t => t.Id).ToListAsync();
         return Ok(items);
     }
 
@@ -59,6 +65,18 @@ public class TasksController(AppDbContext db) : ControllerBase
         if (item is null) return NotFound();
 
         db.Tasks.Remove(item);
+        await db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // Tamamla: PATCH api/tasks/5/complete
+    [HttpPatch("{id:int}/complete")]
+    public async Task<IActionResult> Complete(int id)
+    {
+        var item = await db.Tasks.FindAsync(id);
+        if (item is null) return NotFound();
+
+        item.IsDone = true;
         await db.SaveChangesAsync();
         return NoContent();
     }
